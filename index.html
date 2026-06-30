@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1167 Trương Định - Kiểm Kho Chênh Lệch</title>
+    
+    <link rel="icon" href="https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/7-eleven_logo.svg/1280px-7-eleven_logo.svg.png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    
+    <style>
+        /* CSS Reset & Font */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+        
+        /* BIẾN MÀU SẮC CHUẨN 7-ELEVEN */
+        :root {
+            --7e-green: #008062;
+            --7e-orange: #F37021;
+            --7e-red: #E2231A;
+            --bg-main: #F4F5F7;
+            --bg-card: #ffffff;
+            --text-main: #333;
+            --text-muted: #666;
+            --border-color: #eee;
+            --input-bg: #fff;
+            --card-item-bg: #f9f9f9;
+            --th-bg: #f1f1f1;
+        }
+
+        [data-theme="dark"] {
+            --bg-main: #121212;
+            --bg-card: #1e1e1e;
+            --text-main: #f1f1f1;
+            --text-muted: #aaa;
+            --border-color: #333;
+            --input-bg: #2c2c2c;
+            --card-item-bg: #252525;
+            --th-bg: #2d2d2d;
+        }
+
+        body { background-color: var(--bg-main); color: var(--text-main); display: flex; justify-content: center; padding: 20px 10px; transition: 0.3s; }
+        
+        .app-container { width: 100%; max-width: 480px; background: var(--bg-card); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); overflow: hidden; transition: 0.3s; }
+
+        /* Header Premium dải màu thương hiệu */
+        .app-header { background: var(--bg-card); display: flex; justify-content: space-between; align-items: center; padding: 18px 15px; border-bottom: 1px solid var(--border-color); position: relative; }
+        .app-header::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 6px; background: linear-gradient(to right, var(--7e-green) 33%, var(--7e-red) 33%, var(--7e-red) 66%, var(--7e-orange) 66%); }
+        
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .app-logo { height: 32px; width: auto; object-fit: contain; }
+        .app-header h2 { color: var(--7e-green); font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .theme-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 5px; border-radius: 50%; }
+
+        .app-body { padding: 20px; }
+        .status-bar { text-align: center; font-size: 13px; font-weight: 600; padding: 10px; border-radius: 8px; margin-bottom: 20px; background: #e8f5e9; color: var(--7e-green); transition: 0.3s; }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
+        .form-group { margin-bottom: 15px; }
+        label { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.3px; }
+        input { width: 100%; padding: 12px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 15px; background: var(--input-bg); color: var(--text-main); transition: 0.3s; }
+        input:focus { border-color: var(--7e-green); outline: none; }
+
+        .btn { width: 100%; padding: 14px; font-size: 15px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; color: white; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; transition: 0.2s; text-transform: uppercase; letter-spacing: 0.5px; }
+        .btn:active { transform: scale(0.98); }
+        .btn-scan { background-color: var(--7e-orange); }
+        .btn-scan:hover { background-color: #d6611a; }
+        .btn-add { background-color: var(--7e-green); margin-top: 15px; box-shadow: 0 4px 12px rgba(0, 128, 98, 0.2); }
+        
+        #reader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 10px; }
+
+        /* Khối hiển thị thông tin tra cứu nhanh */
+        .result-box { margin-top: 15px; margin-bottom: 15px; padding: 15px; border-radius: 12px; background: var(--card-item-bg); border: 1px solid var(--border-color); display: none; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; border-bottom: 1px dotted var(--border-color); padding-bottom: 6px; }
+        .info-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .info-label { color: var(--text-muted); font-weight: 500; }
+        .info-value { font-weight: 700; color: var(--text-main); text-align: right; }
+        .text-green { color: var(--7e-green); }
+        .text-orange { color: var(--7e-orange); }
+        
+        .barcode-container { background: white; padding: 8px; border-radius: 8px; text-align: center; margin-top: 10px; border: 1px solid #eee; }
+        #barcodeImage { max-width: 100%; height: auto; }
+
+        /* DANH SÁCH BÁO CÁO TẠM THỜI DẠNG BẢNG EXCEL */
+        .report-section { margin-top: 25px; border-top: 2px dashed var(--border-color); padding-top: 20px; }
+        .report-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .report-header h3 { font-size: 14px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+        .badge-count { background: var(--7e-green); color: white; font-size: 12px; padding: 2px 8px; border-radius: 20px; font-weight: bold; }
+        
+        /* Khung cuộn ngang cho bảng Excel trên màn hình nhỏ */
+        .table-responsive { width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); }
+        
+        .excel-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; min-width: 500px; }
+        .excel-table th { background-color: var(--th-bg); color: var(--text-main); font-weight: 700; padding: 10px 8px; border-bottom: 2px solid var(--border-color); border-right: 1px solid var(--border-color); text-transform: uppercase; font-size: 11px; }
+        .excel-table td { padding: 10px 8px; border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color); color: var(--text-main); vertical-align: middle; }
+        .excel-table th:last-child, .excel-table td:last-child { border-right: none; }
+        .excel-table tr:hover { background-color: var(--card-item-bg); }
+        
+        .btn-delete-cell { background: none; border: none; color: var(--7e-red); font-weight: bold; cursor: pointer; font-size: 12px; }
+        .btn-delete-cell:hover { text-decoration: underline; }
+
+        /* Nhóm nút điều khiển chức năng hệ thống */
+        .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .btn-excel { background-color: #7b7b7b; font-size: 13px; padding: 10px; }
+        .btn-print { background-color: #673ab7; font-size: 13px; padding: 10px; }
+        .btn-clear-all { background-color: #e53935; font-size: 13px; padding: 10px; grid-column: span 2; }
+        .btn-submit-all { background-color: var(--7e-green); grid-column: span 2; margin-top: 5px; font-size: 16px; padding: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+        /* Cấu hình chế độ khi bấm In bằng máy in */
+        @media print {
+            body { background: white; color: black; padding: 0; justify-content: flex-start; }
+            .app-container { box-shadow: none; max-width: 100%; border-radius: 0; }
+            .theme-btn, .btn, #reader, .form-group, .form-row, .btn-delete-cell, .control-grid, .app-header::before { display: none !important; }
+            .table-responsive { overflow: visible; border: none; }
+            .excel-table { min-width: 100%; font-size: 12px; }
+            .excel-table th { background: #e0e0e0 !important; color: #000 !important; border: 1px solid #000 !important; }
+            .excel-table td { border: 1px solid #000 !important; color: #000 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="app-header">
+        <div class="header-left">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/4/40/7-eleven_logo.svg" alt="7-Eleven Logo" class="app-logo">
+            <h2>1167 Trương Định</h2>
+        </div>
+        <button class="theme-btn" onclick="toggleTheme()" id="themeIcon">🌙</button>
+    </div>
+
+    <div class="app-body">
+        <div id="loadingStatus" class="status-bar">🔄 Đang đồng bộ máy chủ 7-Eleven...</div>
+
+        <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Nhân viên kiểm</label>
+                <input type="text" id="employeeInput" placeholder="Tên của bạn...">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Ngày kiểm</label>
+                <input type="date" id="dateInput">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Mã vạch sản phẩm (Barcode)</label>
+            <input type="text" id="barcodeInput" placeholder="Nhập mã hoặc quét camera..." oninput="onBarcodeChange()">
+            <button class="btn btn-scan" onclick="toggleCamera()">📷 BẬT MÁY QUÉT</button>
+            <div id="reader"></div>
+        </div>
+
+        <div class="form-group">
+            <label>Tên Sản Phẩm (Tìm nhanh)</label>
+            <input list="productDataList" id="nameInput" placeholder="Gõ tên sản phẩm để tìm..." onchange="onNameSelect()">
+            <datalist id="productDataList"></datalist>
+        </div>
+
+        <div class="result-box" id="resultBox">
+            <div class="info-row">
+                <span class="info-label">Tên sản phẩm:</span>
+                <span class="info-value text-green" id="resName">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Tồn kho hệ thống:</span>
+                <span class="info-value text-orange" id="resDbStock">0</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Đơn vị tính (ĐVT):</span>
+                <span class="info-value" id="resUnit">--</span>
+            </div>
+            <div class="barcode-container">
+                <svg id="barcodeImage"></svg>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Số lượng kiểm thực tế tại CH</label>
+            <input type="number" id="actualStockInput" placeholder="Nhập số lượng đếm được..." min="0">
+        </div>
+
+        <button class="btn btn-add" onclick="addCurrentItem()">➕ THÊM VÀO BÁO CÁO TẠM</button>
+
+        <div class="report-section">
+            <div class="report-header">
+                <h3>Bảng đối chiếu kiểm đếm tạm</h3>
+                <span class="badge-count" id="rowCountLabel">0</span>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="excel-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 35%">Tên Sản Phẩm / Mã</th>
+                            <th style="text-align: center; width: 13%">Hệ Thống</th>
+                            <th style="text-align: center; width: 13%">Thực Tế</th>
+                            <th style="text-align: center; width: 13%">Lệch</th>
+                            <th style="text-align: center; width: 11%">Giờ</th>
+                            <th style="text-align: center; width: 15%" class="btn-delete-cell">Hành Động</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTbody">
+                        <tr id="emptyRow">
+                            <td colspan="6" style="text-align:center; color:var(--text-muted); padding: 20px 0; font-style: italic;">
+                                Chưa có sản phẩm nào được thêm vào ca kiểm.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="control-grid">
+            <button class="btn btn-excel" onclick="exportExcel()">📥 Xuất Excel</button>
+            <button class="btn btn-print" onclick="window.print()">🖨️ In Báo Cáo</button>
+            <button class="btn btn-clear-all" onclick="clearAllTemp()">🗑️ Xoá Sạch Danh Sách</button>
+            <button class="btn btn-submit-all" onclick="submitShift()">🚀 GỬI KẾT THÚC CA LÊN SHEET</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // URL kết nối tới API Google Sheet của bạn
+    const GOOGLE_SHEET_API = "https://script.google.com/macros/s/AKfycbwL1dN1obQmcR4GjbxRtvaOApDv9PLC-lYbMDQtgBpTgHxJAlSBCrbHbvJ78KO3cw_s/exec"; 
+    
+    let products = []; 
+    let tempReport = [];
+    let html5QrCode = null;
+
+    function initTheme() {
+        const savedTheme = localStorage.getItem('appTheme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        document.getElementById('themeIcon').innerText = savedTheme === 'dark' ? '☀️' : '🌙';
+    }
+    
+    function toggleTheme() {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('appTheme', newTheme);
+        document.getElementById('themeIcon').innerText = newTheme === 'dark' ? '☀️' : '🌙';
+    }
+
+    async function loadDatabaseFromSheet() {
+        const statusDiv = document.getElementById('loadingStatus');
+        try {
+            const response = await fetch(GOOGLE_SHEET_API);
+            products = await response.json();
+            
+            const datalist = document.getElementById('productDataList');
+            datalist.innerHTML = ""; 
+            products.forEach(p => {
+                let option = document.createElement('option');
+                option.value = p.ProductName || p.name;
+                datalist.appendChild(option);
+            });
+            
+            statusDiv.style.background = "#e8f5e9";
+            statusDiv.style.color = "var(--7e-green)";
+            statusDiv.innerText = "✅ Đồng bộ Database thành công!";
+            setTimeout(() => { statusDiv.style.display = "none"; }, 3000); 
+        } catch (error) {
+            statusDiv.style.background = "#ffebee";
+            statusDiv.style.color = "var(--7e-red)";
+            statusDiv.innerText = "❌ Lỗi kết nối máy chủ!";
+        }
+    }
+
+    window.onload = () => {
+        initTheme();
+        document.getElementById('dateInput').valueAsDate = new Date();
+        loadDatabaseFromSheet();
+    };
+
+    function onBarcodeChange() {
+        const val = document.getElementById('barcodeInput').value.trim();
+        const match = products.find(p => String(p.Barcode || p.barcode) === val);
+        if (match) {
+            document.getElementById('nameInput').value = match.ProductName || match.name;
+            displayPreviewBox(match);
+        } else {
+            document.getElementById('resultBox').style.display = "none";
+        }
+    }
+
+    function onNameSelect() {
+        const val = document.getElementById('nameInput').value.trim();
+        const match = products.find(p => (p.ProductName || p.name).toLowerCase() === val.toLowerCase());
+        if (match) {
+            document.getElementById('barcodeInput').value = match.Barcode || match.barcode;
+            displayPreviewBox(match);
+            document.getElementById('actualStockInput').focus();
+        }
+    }
+
+    function displayPreviewBox(product) {
+        const barValue = String(product.Barcode || product.barcode);
+        const nameValue = product.ProductName || product.name;
+        const stockValue = product.Stock !== undefined ? product.Stock : (product.stock || 0);
+        const unitValue = product.Unit || product.unit || "Cái";
+
+        document.getElementById('resName').innerText = nameValue;
+        document.getElementById('resDbStock').innerText = stockValue;
+        document.getElementById('resUnit').innerText = unitValue;
+        document.getElementById('resultBox').style.display = "block";
+
+        try {
+            JsBarcode("#barcodeImage", barValue, {
+                format: "CODE128",
+                lineColor: "#000",
+                width: 2.0,
+                height: 45,
+                displayValue: true,
+                fontSize: 14
+            });
+        } catch (e) {
+            console.error("Lỗi sinh mã vạch:", e);
+        }
+    }
+
+    // TÍNH NĂNG CỘNG DỒN KHI TRÙNG MÃ VẠCH
+    function addCurrentItem() {
+        const emp = document.getElementById('employeeInput').value.trim();
+        const date = document.getElementById('dateInput').value;
+        const barcode = document.getElementById('barcodeInput').value.trim();
+        const name = document.getElementById('nameInput').value.trim();
+        const actualStr = document.getElementById('actualStockInput').value;
+
+        if (!emp) { alert("Vui lòng điền tên Nhân viên kiểm ca!"); return; }
+        if (!barcode || !name) { alert("Vui lòng nhập hoặc quét một sản phẩm hợp lệ!"); return; }
+        if (actualStr === "") { alert("Vui lòng nhập số tồn kho kiểm đếm thực tế!"); return; }
+
+        const actualStock = Number(actualStr);
+        const now = new Date();
+        const checkTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+
+        // Tìm xem sản phẩm này đã được quét trước đó trong danh sách tạm chưa
+        const existingItemIndex = tempReport.findIndex(item => item.barcode === barcode);
+
+        if (existingItemIndex !== -1) {
+            // Thực hiện CỘNG DỒN số lượng thực tế mới vào số lượng cũ
+            tempReport[existingItemIndex].actualStock += actualStock;
+            // Tính toán lại lượng chênh lệch mới dựa trên tổng thực tế sau cộng dồn
+            tempReport[existingItemIndex].diff = tempReport[existingItemIndex].actualStock - tempReport[existingItemIndex].dbStock;
+            // Cập nhật lại thời gian quét mới nhất và tên nhân viên thao tác cuối
+            tempReport[existingItemIndex].checkTime = checkTime;
+            tempReport[existingItemIndex].employee = emp;
+        } else {
+            // Nếu chưa tồn tại mã này, thêm mới như bình thường
+            const match = products.find(p => String(p.Barcode || p.barcode) === barcode) || {};
+            const dbStock = match.Stock !== undefined ? match.Stock : (match.stock || 0);
+            const unit = match.Unit || match.unit || "Cái";
+            const diff = actualStock - dbStock;
+
+            tempReport.push({ barcode, name, date, dbStock, actualStock, unit, diff, checkTime, employee: emp });
+        }
+
+        renderReportTable();
+
+        // Đưa các ô nhập liệu về trạng thái trống để chuẩn bị quét mã tiếp theo
+        document.getElementById('barcodeInput').value = "";
+        document.getElementById('nameInput').value = "";
+        document.getElementById('actualStockInput').value = "";
+        document.getElementById('resultBox').style.display = "none";
+        document.getElementById('barcodeInput').focus();
+    }
+
+    // HIỂN THỊ ĐỊNH DẠNG BẢNG EXCEL TỔNG QUAN
+    function renderReportTable() {
+        const tbodyEl = document.getElementById('reportTbody');
+        document.getElementById('rowCountLabel').innerText = tempReport.length;
+
+        if (tempReport.length === 0) {
+            tbodyEl.innerHTML = `
+                <tr id="emptyRow">
+                    <td colspan="6" style="text-align:center; color:var(--text-muted); padding: 20px 0; font-style: italic;">
+                        Chưa có sản phẩm nào được thêm vào ca kiểm.
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        let html = "";
+        tempReport.forEach((row, index) => {
+            const diffSign = row.diff > 0 ? `+${row.diff}` : row.diff;
+            const diffColor = row.diff === 0 ? "var(--text-main)" : (row.diff > 0 ? "#2e7d32" : "#c62828");
+            const diffFontWeight = row.diff === 0 ? "normal" : "bold";
+            
+            html += `
+                <tr>
+                    <td>
+                        <div style="font-weight: 600; margin-bottom: 2px;">${row.name}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">#${row.barcode} (${row.unit})</div>
+                    </td>
+                    <td style="text-align: center; color: #1565c0; font-weight: 600;">${row.dbStock}</td>
+                    <td style="text-align: center; color: #283593; font-weight: 600;">${row.actualStock}</td>
+                    <td style="text-align: center; color: ${diffColor}; font-weight: ${diffFontWeight};">
+                        ${diffSign}
+                    </td>
+                    <td style="text-align: center; color: var(--text-muted); font-size: 11px;">${row.checkTime}</td>
+                    <td style="text-align: center;" class="btn-delete-cell">
+                        <button class="btn-delete-cell" onclick="deleteItem(${index})">Xóa</button>
+                    </td>
+                </tr>
+            `;
+        });
+        tbodyEl.innerHTML = html;
+    }
+
+    function deleteItem(index) {
+        tempReport.splice(index, 1);
+        renderReportTable();
+    }
+
+    function clearAllTemp() {
+        if (confirm("Hành động này sẽ xóa toàn bộ danh sách tạm thời hiện tại?")) {
+            tempReport = [];
+            renderReportTable();
+        }
+    }
+
+    function exportExcel() {
+        if (tempReport.length === 0) { alert("Không có dữ liệu trong ca để xuất báo cáo!"); return; }
+        let csvContent = "\uFEFF"; 
+        csvContent += "Barcode,Tên Sản Phẩm,Ngày Kiểm,Tồn Hệ Thống,Tồn Thực Tế,Đơn Vị,Chênh Lệch,Thời Gian,Nhân Viên\n";
+        tempReport.forEach(r => {
+            csvContent += `"${r.barcode}","${r.name}","${r.date}",${r.dbStock},${r.actualStock},"${r.unit}",${r.diff},"${r.checkTime}","${r.employee}"\n`;
+        });
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `Kiem_Kho_1167_${document.getElementById('dateInput').value}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function submitShift() {
+        if (tempReport.length === 0) { alert("Danh sách dữ liệu ca rỗng!"); return; }
+        if (confirm("Xác nhận đóng ca làm việc và gửi toàn bộ dữ liệu báo cáo về Google Sheets?")) {
+            document.body.style.opacity = "0.5";
+            
+            fetch(GOOGLE_SHEET_API, {
+                method: "POST",
+                body: JSON.stringify({ reportRows: tempReport })
+            })
+            .then(response => response.json())
+            .then(res => {
+                document.body.style.opacity = "1";
+                alert(res.message || "Đã đẩy dữ liệu lên máy chủ thành công!");
+                if (res.success || res.status === "success") {
+                    tempReport = []; 
+                    renderReportTable();
+                }
+            })
+            .catch(error => {
+                document.body.style.opacity = "1";
+                console.error("Lỗi gửi POST:", error);
+                alert("Lỗi kết nối mạng! Không thể truyền dữ liệu tới Google Sheets.");
+            });
+        }
+    }
+
+    function toggleCamera() {
+        if (html5QrCode && html5QrCode.isScanning) {
+            stopCamera();
+        } else {
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                { fps: 15, qrbox: { width: 280, height: 120 } },
+                (decodedText) => {
+                    document.getElementById('barcodeInput').value = decodedText;
+                    onBarcodeChange();
+                    stopCamera();
+                },
+                (errorMessage) => { }
+            ).catch(err => {
+                alert("Vui lòng đảm bảo bạn đang dùng liên kết bảo mật HTTPS và đã cấp quyền Camera!");
+            });
+        }
+    }
+
+    function stopCamera() {
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('reader').innerHTML = "";
+            }).catch(err => {});
+        }
+    }
+</script>
+</body>
+</html>
